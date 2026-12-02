@@ -3,12 +3,16 @@ package com.coolstuff.minigit.core;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FileObjectStoreTest {
 
@@ -39,6 +43,24 @@ class FileObjectStoreTest {
         ObjectId first = store.write(new GitObject(ObjectType.BLOB, "same".getBytes(UTF_8)));
         ObjectId second = store.write(new GitObject(ObjectType.BLOB, "same".getBytes(UTF_8)));
         assertEquals(first, second);
+    }
+
+    @Test
+    void objectIsStoredAtGitLooseObjectPath() {
+        FileObjectStore store = new FileObjectStore(tempDir);
+        store.write(new GitObject(ObjectType.BLOB, "hello world\n".getBytes(UTF_8)));
+        assertTrue(Files.isRegularFile(
+                tempDir.resolve("objects/3b/18e512dba79e4c8300dd08aeb37f8e728b8dad")));
+    }
+
+    @Test
+    void identicalWritesLeaveExactlyOneFileAndNoTempFiles() throws IOException {
+        FileObjectStore store = new FileObjectStore(tempDir);
+        store.write(new GitObject(ObjectType.BLOB, "same".getBytes(UTF_8)));
+        store.write(new GitObject(ObjectType.BLOB, "same".getBytes(UTF_8)));
+        try (Stream<Path> files = Files.walk(tempDir.resolve("objects"))) {
+            assertEquals(1, files.filter(Files::isRegularFile).count());
+        }
     }
 
     @Test

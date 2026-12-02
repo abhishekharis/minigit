@@ -2,8 +2,11 @@ package com.coolstuff.minigit.core;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
@@ -29,27 +32,49 @@ public final class FileObjectStore implements ObjectStore {
         byte[] framed = ObjectFraming.frame(obj.type(), obj.content());
         ObjectId id = ObjectId.of(sha1(framed));
         if (!has(id)) {
-            Path path = pathFor(id);
-            try {
-                Files.createDirectories(path.getParent());
-                Files.write(path, Zlib.deflate(framed));
-            } catch (IOException e) {
-                throw new UncheckedIOException("Failed to write object " + id.toHex(), e);
-            }
+            writeAtomically(pathFor(id), Zlib.deflate(framed), id);
         }
         return id;
+    }
+
+    /**
+     * Writes to a temp file in the target directory, then atomically moves it into place, so a
+     * crash or concurrent reader never observes a truncated object at the final path.
+     */
+    private static void writeAtomically(Path path, byte[] bytes, ObjectId id) {
+        Path dir = path.getParent();
+        Path temp = null;
+        try {
+            Files.createDirectories(dir);
+            temp = Files.createTempFile(dir, "tmp_obj_", null);
+            Files.write(temp, bytes);
+            try {
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE);
+            } catch (FileAlreadyExistsException e) {
+                // Another writer stored identical content first; content-addressing makes that fine.
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to write object " + id.toHex(), e);
+        } finally {
+            if (temp != null) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException ignored) {
+                    // best-effort cleanup
+                }
+            }
+        }
     }
 
     @Override
     public GitObject read(ObjectId id) {
         Path path = pathFor(id);
-        if (!Files.exists(path)) {
-            throw new ObjectNotFoundException(id);
-        }
         try {
             byte[] framed = Zlib.inflate(Files.readAllBytes(path));
             ObjectFraming.Framed parsed = ObjectFraming.parse(framed);
             return new GitObject(parsed.type(), parsed.content());
+        } catch (NoSuchFileException e) {
+            throw new ObjectNotFoundException(id);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to read object " + id.toHex(), e);
         }
