@@ -3,10 +3,7 @@ package com.coolstuff.minigit.api;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-/**
- * Placeholder Spring Boot entry point for the minigit API module scaffold.
- * A later task fills in the real REST API.
- */
+/** Spring Boot entry point for the minigit REST API. */
 @SpringBootApplication
 public class MinigitApplication {
 
