@@ -39,6 +39,11 @@ public final class ObjectId {
         return new ObjectId(bytes);
     }
 
+    /** Returns a copy of the raw 20 digest bytes. */
+    public byte[] toBytes() {
+        return raw.clone();
+    }
+
     public String toHex() {
         char[] out = new char[RAW_LENGTH * 2];
         for (int i = 0; i < RAW_LENGTH; i++) {
