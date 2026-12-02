@@ -136,6 +136,32 @@ public final class Repository {
         return result;
     }
 
+    /** Reads any object (blob, tree or commit) by id; a thin passthrough to the object store. */
+    public GitObject readObject(ObjectId id) {
+        return store.read(id);
+    }
+
+    /** Writes any object to the object store without touching the index or refs; returns its id. */
+    public ObjectId writeObject(GitObject obj) {
+        return store.write(obj);
+    }
+
+    /**
+     * Stores the file's content as a blob WITHOUT staging it (like {@code git hash-object -w}).
+     * A relative {@code file} is resolved against the repository root.
+     */
+    public ObjectId hashObject(Path file) {
+        Path resolved = root.resolve(file).normalize();
+        if (!Files.isRegularFile(resolved)) {
+            throw new IllegalArgumentException("Not a regular file: " + file);
+        }
+        try {
+            return store.write(new GitObject(ObjectType.BLOB, Files.readAllBytes(resolved)));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read " + file, e);
+        }
+    }
+
     public Commit readCommit(ObjectId id) {
         return Commit.parse(readTyped(id, ObjectType.COMMIT));
     }
