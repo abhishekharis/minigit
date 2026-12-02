@@ -24,6 +24,15 @@ public final class ObjectFraming {
         return out.toByteArray();
     }
 
+    /** The object id of the given content: SHA-1 of its framed bytes (what every store must agree on). */
+    public static ObjectId idOf(ObjectType type, byte[] content) {
+        try {
+            return ObjectId.of(java.security.MessageDigest.getInstance("SHA-1").digest(frame(type, content)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-1 algorithm not available", e);
+        }
+    }
+
     public static Framed parse(byte[] framed) {
         int space = indexOf(framed, (byte) ' ', 0);
         if (space < 0) {

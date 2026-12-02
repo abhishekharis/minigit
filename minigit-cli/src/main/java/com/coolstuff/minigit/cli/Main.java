@@ -13,8 +13,6 @@ import com.coolstuff.minigit.core.Tree;
 import com.coolstuff.minigit.core.TreeEntry;
 import java.io.PrintStream;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
 /**
@@ -131,12 +129,7 @@ public final class Main {
 
     /** The log needs ids, but {@link Commit} does not carry its own; recompute (SHA-1 of the framed bytes). */
     private static ObjectId idOf(Commit c) {
-        try {
-            byte[] framed = ObjectFraming.frame(ObjectType.COMMIT, c.serialize());
-            return ObjectId.of(MessageDigest.getInstance("SHA-1").digest(framed));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-1 not available", e);
-        }
+        return ObjectFraming.idOf(ObjectType.COMMIT, c.serialize());
     }
 
     static String author() {
