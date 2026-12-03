@@ -6,6 +6,7 @@ import com.coolstuff.minigit.core.Commit;
 import com.coolstuff.minigit.core.GitObject;
 import com.coolstuff.minigit.core.ObjectFraming;
 import com.coolstuff.minigit.core.ObjectId;
+import com.coolstuff.minigit.core.ObjectNotFoundException;
 import com.coolstuff.minigit.core.ObjectType;
 import com.coolstuff.minigit.core.Repository;
 import com.coolstuff.minigit.core.RepositoryAlreadyExistsException;
@@ -15,6 +16,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -48,7 +50,9 @@ public class RepositoryController {
         this.root = Path.of(repoPath).toAbsolutePath().normalize();
     }
 
-    @PostMapping("/objects")
+    @PostMapping(
+            value = "/objects",
+            consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.TEXT_PLAIN_VALUE})
     public Map<String, String> postObject(
             @PathVariable String id,
             @RequestParam(name = "type", required = false) String type,
@@ -67,8 +71,9 @@ public class RepositoryController {
 
     @GetMapping("/objects/{hash}")
     public ResponseEntity<byte[]> getObject(@PathVariable String id, @PathVariable String hash) {
-        Repository repo = repository(id);
-        GitObject obj = repo.readObject(ObjectId.fromHex(hash));
+        ObjectId objectId = ObjectId.fromHex(hash);
+        Repository repo = existingRepository(id).orElseThrow(() -> new ObjectNotFoundException(objectId));
+        GitObject obj = repo.readObject(objectId);
         return ResponseEntity.ok()
                 .header(TYPE_HEADER, obj.type().label())
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -89,7 +94,7 @@ public class RepositoryController {
 
     @GetMapping("/log")
     public List<CommitView> log(@PathVariable String id) {
-        return repository(id).log().stream()
+        return existingRepository(id).map(Repository::log).orElse(List.of()).stream()
                 .map(c -> new CommitView(
                         ObjectFraming.idOf(ObjectType.COMMIT, c.serialize()).toHex(),
                         c.tree().toHex(),
@@ -109,8 +114,7 @@ public class RepositoryController {
                 .orElseThrow(() -> new IllegalArgumentException("unknown object type: " + type));
     }
 
-    /** Validates the id (no path traversal), then opens the repository, initialising it on first use. */
-    private Repository repository(String id) {
+    private Path repoDir(String id) {
         if (id == null || !VALID_ID.matcher(id).matches() || id.equals(".") || id.equals("..")) {
             throw new IllegalArgumentException("invalid repository id (allowed: letters, digits, '.', '_', '-')");
         }
@@ -118,6 +122,18 @@ public class RepositoryController {
         if (!dir.getParent().equals(root)) {
             throw new IllegalArgumentException("invalid repository id");
         }
+        return dir;
+    }
+
+    /** Read-only lookup: validates the id but never creates anything on disk. */
+    private Optional<Repository> existingRepository(String id) {
+        Path dir = repoDir(id);
+        return Files.isDirectory(dir.resolve(".minigit")) ? Optional.of(Repository.open(dir)) : Optional.empty();
+    }
+
+    /** Validates the id (no path traversal), then opens the repository, initialising it on first use. */
+    private Repository repository(String id) {
+        Path dir = repoDir(id);
         synchronized (this) {
             if (Files.isDirectory(dir.resolve(".minigit"))) {
                 return Repository.open(dir);

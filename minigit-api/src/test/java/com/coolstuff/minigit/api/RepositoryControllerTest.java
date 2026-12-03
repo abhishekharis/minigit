@@ -143,7 +143,7 @@ class RepositoryControllerTest {
     @Test
     void commitStagedFilesThenLogShowsIt() throws Exception {
         // Touch the repo through the API so it is lazily initialised, then stage on disk via core.
-        mockMvc.perform(get("/repos/withcommit/log")).andExpect(status().isOk());
+        postObject("withcommit", "blob", "init");
         Path dir = repoRoot.resolve("withcommit");
         Files.writeString(dir.resolve("a.txt"), "hello world\n");
         Repository.open(dir).add(Path.of("a.txt"));
@@ -180,6 +180,38 @@ class RepositoryControllerTest {
         mockMvc.perform(get("/repos/treerepo/objects/" + tree))
                 .andExpect(header().string("X-Git-Object-Type", "tree"))
                 .andExpect(content().bytes(raw));
+    }
+
+    @Test
+    void formEncodedPostIs415InsteadOfStoringEmptyBlob() throws Exception {
+        mockMvc.perform(post("/repos/formrepo/objects?type=blob")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .content("hello".getBytes(UTF_8)))
+                .andExpect(status().isUnsupportedMediaType());
+        mockMvc.perform(post("/repos/formrepo/objects?type=blob")
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .content("hello".getBytes(UTF_8)))
+                .andExpect(status().isUnsupportedMediaType());
+    }
+
+    @Test
+    void textPlainAndOctetStreamPostsAreAccepted() throws Exception {
+        for (MediaType type : new MediaType[] {MediaType.TEXT_PLAIN, MediaType.APPLICATION_OCTET_STREAM}) {
+            mockMvc.perform(post("/repos/ctrepo/objects?type=blob")
+                            .contentType(type)
+                            .content("hello world\n".getBytes(UTF_8)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hash").value(HELLO_HASH));
+        }
+    }
+
+    @Test
+    void getOnUnknownRepoLeavesNoDirectoryBehind() throws Exception {
+        mockMvc.perform(get("/repos/ghost/log"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/repos/ghost/objects/" + HELLO_HASH)).andExpect(status().isNotFound());
+        assertTrue(Files.notExists(repoRoot.resolve("ghost")));
     }
 
     @BeforeAll

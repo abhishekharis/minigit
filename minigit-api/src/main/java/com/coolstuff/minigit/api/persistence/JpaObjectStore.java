@@ -7,6 +7,7 @@ import com.coolstuff.minigit.core.ObjectNotFoundException;
 import com.coolstuff.minigit.core.ObjectStore;
 import com.coolstuff.minigit.core.ObjectType;
 import java.util.Arrays;
+import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * {@link ObjectStore} backed by a relational table (H2 by default). Same contract as
@@ -26,7 +27,14 @@ public class JpaObjectStore implements ObjectStore {
         ObjectId id = ObjectFraming.idOf(obj.type(), obj.content());
         String hash = id.toHex();
         if (!repository.existsById(hash)) {
-            repository.save(new GitObjectEntity(hash, obj.type().label(), obj.content().clone()));
+            try {
+                repository.saveAndFlush(new GitObjectEntity(hash, obj.type().label(), obj.content().clone()));
+            } catch (DataIntegrityViolationException e) {
+                // A concurrent identical write won the race; content addressing makes that a success.
+                if (!repository.existsById(hash)) {
+                    throw e;
+                }
+            }
         }
         return id;
     }
