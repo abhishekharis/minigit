@@ -57,7 +57,7 @@ public final class Index {
 
     private static void validate(String path) {
         Objects.requireNonNull(path, "path");
-        if (path.isEmpty() || path.indexOf('\n') >= 0 || path.indexOf('\0') >= 0) {
+        if (path.isEmpty() || path.indexOf('\n') >= 0 || path.indexOf('\r') >= 0 || path.indexOf('\0') >= 0) {
             throw new IllegalArgumentException("Invalid index path: '" + path + "'");
         }
         for (String segment : path.split("/", -1)) {

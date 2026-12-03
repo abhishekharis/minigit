@@ -242,4 +242,19 @@ class RepositoryTest {
         assertThrows(IllegalArgumentException.class, () -> repo.readTree(blob));
         assertThrows(IllegalArgumentException.class, () -> repo.readCommit(blob));
     }
+
+    @Test
+    void addRejectsRepositoryInternalsCaseInsensitively() throws IOException {
+        Repository repo = Repository.init(tempDir);
+        assertThrows(IllegalArgumentException.class, () -> repo.add(Path.of(".MINIGIT/HEAD")));
+        assertThrows(IllegalArgumentException.class, () -> repo.add(Path.of(".MiniGit/HEAD")));
+    }
+
+    @Test
+    void initWhenMinigitIsAFileReportsDifferentErrorThanAlreadyExists() throws IOException {
+        Files.writeString(tempDir.resolve(".minigit"), "not a dir");
+        RuntimeException e = assertThrows(IllegalStateException.class, () -> Repository.init(tempDir));
+        assertFalse(e instanceof RepositoryAlreadyExistsException);
+        assertTrue(e.getMessage().contains("not a directory"), e.getMessage());
+    }
 }

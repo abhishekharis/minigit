@@ -15,7 +15,8 @@ public record TreeEntry(String mode, String name, ObjectId id) {
         Objects.requireNonNull(mode, "mode");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(id, "id");
-        if (name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\0') >= 0) {
+        if (name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\0') >= 0
+                || name.indexOf('\r') >= 0) {
             throw new IllegalArgumentException("Invalid tree entry name: '" + name + "'");
         }
     }

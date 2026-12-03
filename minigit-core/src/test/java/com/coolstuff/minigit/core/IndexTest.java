@@ -82,7 +82,7 @@ class IndexTest {
     @Test
     void invalidPathsAreRejected() {
         Index index = new Index();
-        for (String bad : List.of("", "/abs.txt", "a//b", "a/../b", "./a", "a/", "a\nb")) {
+        for (String bad : List.of("", "/abs.txt", "a//b", "a/../b", "./a", "a/", "a\nb", "a\rb")) {
             assertThrows(IllegalArgumentException.class, () -> index.stage(bad, blobId), "path: " + bad);
         }
     }

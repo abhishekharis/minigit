@@ -85,4 +85,10 @@ class TreeTest {
     void entryNameWithSlashIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> new TreeEntry("100644", "src/Main.java", someId1));
     }
+
+    @Test
+    void entryNamesWithCarriageReturnAreRejected() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new TreeEntry("100644", "a\rb", ObjectId.fromHex("0".repeat(40))));
+    }
 }

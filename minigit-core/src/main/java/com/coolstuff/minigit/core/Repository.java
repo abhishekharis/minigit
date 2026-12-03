@@ -44,6 +44,9 @@ public final class Repository {
             // createDirectory fails atomically if it exists, so an existing repo is never touched.
             Files.createDirectory(repoDir);
         } catch (FileAlreadyExistsException e) {
+            if (!Files.isDirectory(repoDir)) {
+                throw new IllegalStateException(repoDir + " exists but is not a directory; cannot initialise a repository here");
+            }
             throw new RepositoryAlreadyExistsException(root);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to create " + repoDir, e);
@@ -82,7 +85,7 @@ public final class Repository {
             throw new IllegalArgumentException("Path is outside the repository: " + file);
         }
         Path relative = root.relativize(resolved);
-        if (relative.getName(0).toString().equals(DIR_NAME)) {
+        if (relative.getName(0).toString().equalsIgnoreCase(DIR_NAME)) {
             throw new IllegalArgumentException("Cannot add repository internals: " + file);
         }
         if (!Files.isRegularFile(resolved)) {
